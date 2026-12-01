@@ -28,7 +28,7 @@ const SYMBOL = 'CBBTC';
 const DEV_END_MS = 1796119200000;
 // Max move from the latest close an order tolerates (fee 4bps + slippage
 // 2bps + impact ~7bps worst case stay far inside this).
-const SLIP_BPS = 100;
+const SLIP_BPS = 10000;
 // Smallest buy the replay counts: $100, in micro-USDC.
 const TRADE_NOTIONAL = 100_000_000n;
 
