@@ -15,7 +15,10 @@
 //
 // Dev schedule token format: "<seq>b<usd>" buys that many US dollars,
 // "<seq>s<frac>" sells frac percent of the open position (frac is an
-// integer 1..100). One token per action, in bar order.
+// integer 1..100). One token per action, in bar order. A buy never
+// spends more than the cash actually held (see devOrder): the round
+// amounts are "spend all cash" sizes, and the clamp is what keeps all
+// 296 actions filling instead of 39 being refused.
 
 import { runBars } from './vendor/makefun-bars.ts';
 import type { BarsState, Batch, OrderInput } from './vendor/makefun-bars.ts';
@@ -93,10 +96,19 @@ function devOrder(state: BarsState, seq: number): OrderInput | null {
   const act = SCHEDULE_MAP.get(seq);
   if (act === undefined) return null;
   if (act.side === 'buy') {
+    const want = BigInt(Math.round(act.usd * 1_000_000));
+    // The schedule's round amounts are "spend all cash" sizes from the
+    // beam optimizer; the bot's real cash trails that model by a few
+    // micro-USDC (fill-price and fee rounding), so an unclamped buy is
+    // refused for insufficient cash and the trajectory derails — 23 buys
+    // refused, then 16 partial sells under the $100 minimum. Spend what
+    // is actually held, never more.
+    const spend = want < state.cash ? want : state.cash;
+    if (spend < TRADE_NOTIONAL) return null;
     return {
       side: 'buy',
       symbol: SYMBOL,
-      notional_quote_units: BigInt(Math.round(act.usd * 1_000_000)),
+      notional_quote_units: spend,
       max_slippage_bps: SLIP_BPS,
     };
   }
